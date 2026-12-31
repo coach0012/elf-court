@@ -1,37 +1,51 @@
 # Elf Court 🧑‍⚖️
 
-Bring a petty dispute. An elf judge rules on it, out loud.
-Built during Fly.io Hack-mas 2026.
+**Bring a silly argument/Complaint/Problem or Question . An elf judge rules on it, out loud.**
 
 > "My flatmate ate my leftovers. Again."
+>"I don't have money"
+>"I have depression"
+>"somebody stole phone from me"
 
-## How it works
-1. Tap the red button and complain (up to 30 seconds), or type it.
-2. Deepgram turns your voice into text.
-3. Gemini, as the judge, returns a case name, ruling, silly penalty and precedent.
-4. Deepgram reads the verdict aloud. If that fails, the browser's voice takes over.
-5. Copy the verdict and share it.
+Built during Fly.io Hack-mas 2026.
 
-## Precedent
-The court saves past case names and rulings on the Sprite's disk (up to 50)
-and shows the judge the latest 10, so it can cite earlier cases.
+## Try it
+1. Enter the passcode.
+2. Tap the red button and complain, or type your complaint.
+3. Hear the verdict and copy it to share.
 
-## Built on Sprites
-- Runs as a Sprite service.
-- Gemini and Deepgram are reached through Sprites connectors, so no API keys
-  are in the code or on the Sprite.
-- One Python file, standard library only.
+## What happens behind the scenes
+| Step | What it does | Service |
+|---|---|---|
+| 1 | Turns your voice into text | Deepgram |
+| 2 | Finds similar past cases | Pinecone |
+| 3 | Writes the case name, ruling, silly penalty and precedent | Gemini |
+| 4 | Reads the verdict aloud | Deepgram |
+| 5 | Saves a certificate | Box |
+| 6 | Remembers the new case | Pinecone |
+
+## A court that remembers
+Pinecone matches cases by meaning, so "my roommate ate my food" can bring up
+an earlier leftovers case. If Pinecone finds nothing or is unavailable, the
+judge uses the latest 10 cases saved on the Sprite.
+
+## Built on Fly.io Sprites
+- One Python file using only the standard library, run as a Sprite service.
+- All four services are reached through Sprites connectors, so no API keys are
+  in the code.
 
 ## Run your own
-1. Create a Sprite and give it access to a Gemini and a Deepgram connector.
-2. Copy `court.py` to `/home/sprite`.
-3. Start it:
+1. Create a Sprite and give it Gemini, Deepgram, Box and Pinecone connectors.
+2. In Pinecone, create an index named `elf-cases` with a string field
+   `chunk_text`, embedded with `llama-text-embed-v2`.
+3. Copy `court.py` to `/home/sprite` and start it:
 
        sprite-env services create web --cmd "$(which python3)" --args /home/sprite/court.py --env "PASSCODE=yours" --http-port 8080
 
 4. Make the Sprite URL public.
 
 ## Good to know
-- Please don't use real names: cases are shared with later visitors.
-- The judge is instructed not to joke about harm or real distress.
-- A passcode protects the API quota.
+- **No real names, please.** Complaints are stored in Pinecone, and past cases
+  can appear in later verdicts.
+- The judge is told not to joke about harm or real distress.
+- The passcode protects the service quotas.
