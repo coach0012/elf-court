@@ -1,4 +1,4 @@
-import hmac, json, os, urllib.request, urllib.error
+import time, uuid, hmac, json, os, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -22,6 +22,21 @@ def hear(audio, kind):
     out = call(base("deepgram") + "/v1/listen?model=nova-3&smart_format=true", audio, kind)
     return {"text": json.loads(out)["results"]["channels"][0]["alternatives"][0]["transcript"]}
 
+def file_box(v):
+    try:
+        name = f"verdict-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}.txt"
+        text = f"ELF COURT\n\n{v['case']}\n\nRuling: {v['ruling']}\nSentence: {v['sentence']}\nPrecedent: {v['precedent']}\n"
+        b = uuid.uuid4().hex
+        attrs = json.dumps({"name": name, "parent": {"id": "0"}})
+        data = (f'--{b}\r\nContent-Disposition: form-data; name="attributes"\r\n\r\n{attrs}\r\n'
+                f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                f'Content-Type: text/plain\r\n\r\n{text}\r\n--{b}--\r\n').encode()
+        call(base("box") + "/upload/files/content", data, f"multipart/form-data; boundary={b}")
+        return True
+    except Exception as e:
+        print("Box upload failed:", e)
+        return False
+
 def judge(text):
     cases = json.loads(CASES.read_text()) if CASES.exists() else []
     prompt = ("You are a theatrical but kind elf judge in a family friendly holiday court for petty disputes. "
@@ -39,6 +54,7 @@ def judge(text):
     if v["case"] != "Court adjourned":
         cases.append({"case": v["case"], "ruling": v["ruling"]})
         CASES.write_text(json.dumps(cases[-50:]))
+        v["filed"] = file_box(v)
     return v
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -83,7 +99,7 @@ async function judge(text){
  const v=await(await post("/judge",JSON.stringify({text}))).json();
  document.body.classList.remove("think");
  $("c").textContent=v.case;$("r").textContent=v.ruling;$("s").textContent=v.sentence;$("p").textContent=v.precedent;
- $("stamp").hidden=v.case==="Court adjourned";$("card").hidden=false;say("🔨 Verdict!");
+ $("stamp").hidden=v.case==="Court adjourned";$("card").hidden=false;say(v.filed?"🔨 Verdict! Filed in Box 📁":"🔨 Verdict!");
  const words=[v.case,v.ruling,v.sentence].join(". ");
  try{const audio=await(await post("/speak",JSON.stringify({text:words}))).blob();await new Audio(URL.createObjectURL(audio)).play()}
  catch(e){speechSynthesis.speak(new SpeechSynthesisUtterance(words))}
